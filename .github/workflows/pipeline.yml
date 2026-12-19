@@ -81,7 +81,7 @@ jobs:
         env:
           URL: https://${{ vars.APP_NAME }}.azurewebsites.net
         run: |
-          for i in $(seq 40); do
+          for i in $(seq 70); do
             version=$(curl -s -m 20 "$URL/api/config" | jq -r .version 2>/dev/null || true)
             if [ "$version" = "$GITHUB_SHA" ] && curl -fs -m 20 "$URL/actuator/health"; then exit 0; fi
             sleep 10

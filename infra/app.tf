@@ -50,6 +50,8 @@ resource "azurerm_linux_web_app" "main" {
 
   app_settings = {
     WEBSITES_PORT = "8080"
+    # The monitoring agent makes startup take about 4 minutes on one core. The default limit is 230 seconds.
+    WEBSITES_CONTAINER_START_TIME_LIMIT = "600"
 
     APPLICATIONINSIGHTS_CONNECTION_STRING     = azurerm_application_insights.main.connection_string
     APPLICATIONINSIGHTS_AUTHENTICATION_STRING = "Authorization=AAD;ClientId=${azurerm_user_assigned_identity.app.client_id}"
