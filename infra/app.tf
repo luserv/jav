@@ -50,6 +50,8 @@ resource "azurerm_linux_web_app" "main" {
 
   app_settings = {
     WEBSITES_PORT = "8080"
+    # Azure CLI adds this when the pipeline changes the image. Declared here so plan shows no difference.
+    WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
     # The monitoring agent makes startup take about 4 minutes on one core. The default limit is 230 seconds.
     WEBSITES_CONTAINER_START_TIME_LIMIT = "600"
 

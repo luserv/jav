@@ -30,6 +30,8 @@ Cada cambio de estado queda registrado con fecha y autor.
 | Base de datos | Azure SQL |
 | Infraestructura | Terraform, App Service, VNet, Private Link, Key Vault, Container Registry |
 | Acceso | Microsoft Entra ID |
+| CI/CD | GitHub Actions, Trivy |
+| Monitoreo | Application Insights, Log Analytics, KQL |
 
 ## Estructura
 
@@ -38,12 +40,13 @@ api/      API en Spring Boot y Dockerfile
 api/web/  Interfaz en Svelte
 infra/    Infraestructura en Terraform
 docs/     Manual, decisiones y capturas
+.github/  Pipeline de GitHub Actions
 ```
 
 ## Documentación
 
 - [Manual de usuario](docs/manual.md)
-- [Cómo se hizo](docs/azure.md): arquitectura, decisiones, pruebas y límites conocidos
+- [Cómo se hizo](docs/azure.md): arquitectura, decisiones, pipeline, monitoreo y límites conocidos
 - [Desplegar, probar y borrar](infra/README.md)
 
 ## Ejecutar los tests

@@ -15,7 +15,9 @@ flowchart LR
   ciudadano[Ciudadano] -->|sin cuenta, con código| app[App Service B1]
   funcionario[Funcionario] -->|1. login| entra[Microsoft Entra ID]
   funcionario -->|2. HTTPS + token con rol| app
-  acr[Container Registry] -->|imagen Docker| app
+  github[GitHub Actions] -->|imagen probada y escaneada| acr[Container Registry]
+  acr -->|imagen Docker| app
+  app -->|logs y telemetría| logs[Log Analytics y Application Insights]
   subgraph vnet[VNet 10.10.0.0/16]
     snetapp[snet-app]
     pesql[Endpoint privado SQL]
@@ -50,6 +52,57 @@ flowchart LR
 
 **Alerta de presupuesto desde el inicio.** Avisa por correo al 50 % y al 90 %. No detiene el gasto: para eso está `terraform destroy`.
 
+## CI/CD
+
+El [pipeline](../.github/workflows/pipeline.yml) corre en cada pull request y en cada push a `main`:
+
+1. Revisa el formato y la validez de Terraform.
+2. Ejecuta los tests de la API y construye la imagen.
+3. Escanea la imagen con Trivy. Se detiene si hay una vulnerabilidad alta o crítica que ya tiene arreglo.
+4. Solo en `main`: publica la imagen con el identificador del commit, la despliega y espera a que la app responda con esa versión.
+
+**Sin contraseñas guardadas.** GitHub entra a Azure con un token temporal (OIDC). Azure solo lo acepta desde la rama `main` de este repositorio. Esa identidad puede publicar imágenes y configurar esta app, pero no tiene permisos sobre la base de datos, Key Vault ni la red.
+
+**Terraform se aplica a mano.** El estado es local y los cambios de infraestructura se revisan antes de aplicarlos.
+
+## Monitoreo
+
+Los logs de App Service y la auditoría de Key Vault llegan a Log Analytics. Application Insights registra las peticiones y las consultas SQL. La app envía esos datos con su identidad administrada. Hay un límite diario de 0,15 GB para controlar el costo.
+
+Estas alertas avisan por correo:
+
+| Alerta | Cuándo avisa |
+|---|---|
+| `app-caida` | La comprobación de salud baja del 100 % |
+| `errores-servidor` | Más de 5 respuestas 5xx en 15 minutos |
+| `prueba-de-codigos` | Una IP prueba más de 20 códigos de seguimiento inexistentes en 15 minutos |
+| `rol-borrado` | Se borra una asignación de rol del proyecto |
+
+Consultas KQL útiles, en el área de trabajo de Log Analytics:
+
+```kusto
+// Errores del servidor por dirección
+AppServiceHTTPLogs
+| where ScStatus >= 500
+| summarize Errores = count() by CsUriStem, ScStatus
+| order by Errores desc
+
+// Operaciones más lentas
+AppRequests
+| summarize Total = count(), p95 = percentile(DurationMs, 95) by Name
+| order by p95 desc
+
+// Arranques fallidos
+AppServicePlatformLogs
+| where Message has "startup probe failed"
+| project TimeGenerated, Message
+
+// Accesos a Key Vault
+AzureDiagnostics
+| where Category == "AuditEvent"
+| summarize Total = count() by OperationName, httpStatusCode_d
+```
+
 ## Cómo se probó
 
 | Prueba | Resultado |
@@ -58,6 +111,8 @@ flowchart LR
 | Recorrido completo en navegador contra SQL Server 2022 en Docker, con login simulado | Correcto, también en pantalla de 360 px |
 | Despliegue en Azure, diciembre de 2026 | `terraform plan` sin diferencias después de `apply` |
 | Recorrido en Azure con login real: enviar, revisar, rechazar y consultar | Correcto |
+| Despliegue automático desde GitHub Actions | Correcto; la app respondió con la versión del commit |
+| Alerta `errores-servidor` | Se activó durante una caída real, la del arranque lento |
 | Acceso público a Azure SQL y Key Vault | Desactivado; Key Vault responde 403 desde internet |
 
 Para repetir los tests, desde `api/`:
@@ -71,10 +126,16 @@ Para repetir los tests, desde `api/`:
 - **Azure for Students no alcanzó.** Limitaba las regiones, y el tenant de la institución no deja que los usuarios registren aplicaciones. Sin ese registro no hay login con Entra ID. Se usó una suscripción personal.
 - **Cuotas de una cuenta nueva.** En `eastus2` la cuota de App Service B1 era 0 y Azure SQL estaba restringido. `terraform plan` no lo detecta. Se desplegó en `canadaeast`.
 - **Recrear con los mismos nombres.** Al cambiar de región, Terraform no vio que las subredes se borraron con la VNet, y hubo que ejecutar `apply` otra vez. Minutos después desapareció el rol `AcrPull` nuevo y la app respondió 503. El registro de actividad mostró que el borrado venía de la misma operación de cambio de región. `terraform plan` detectó el rol faltante y `apply` lo restauró.
+- **GitHub cambió el identificador del repositorio en sus tokens.** Ahora incluye números de identificación, y Azure rechazó el primer despliegue. El valor correcto sale de `gh api repos/OWNER/NAME/actions/oidc/customization/sub`.
+- **Arranque lento con el monitoreo.** En un solo núcleo, el agente de Application Insights alargó el arranque más allá de los 230 segundos que espera App Service, y la app quedó caída unos minutos. Se volvió a la imagen anterior y se subió el límite a 600 segundos.
+- **Token de base de datos tardío.** Con la CPU ocupada en el arranque, el primer token de acceso a Azure SQL superó los 20 segundos y la app se reinició. Ahora reintenta la conexión.
 - **Cambio en el provider `azurerm` 5.** El enlace entre la zona DNS privada y la VNet ahora pide `private_dns_zone_id`.
 
 ## Límites conocidos
 
+- La app deja de responder unos minutos en cada despliegue. Evitarlo exige un plan con ranuras de despliegue (Standard o superior).
+- Si un despliegue falla, hay que volver a la imagen anterior a mano.
+- `app-caida` no detecta una app que no llega a arrancar: en ese caso Azure no publica la métrica de salud. Se vio en la caída del arranque lento.
 - La identidad de la app es administradora de la base de datos. Darle menos permisos exige ejecutar `CREATE USER` desde dentro de la VNet.
 - La app recibe tráfico directo de internet y los formularios públicos no tienen límite de envíos. Falta Application Gateway con WAF.
 - No hay rotación de la clave de cifrado. Si se reemplaza, las cédulas guardadas ya no se pueden leer.
@@ -83,7 +144,6 @@ Para repetir los tests, desde `api/`:
 ## Pendiente
 
 1. Notificaciones por correo, reporte en PDF y clasificación con IA.
-2. CI/CD con GitHub Actions.
-3. WAF y Azure Policy.
-4. Application Insights, alertas, consultas KQL y Sentinel.
-5. Versión en AKS.
+2. WAF y Azure Policy.
+3. Sentinel.
+4. Versión en AKS.
