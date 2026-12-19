@@ -25,7 +25,7 @@ variable "budget_amount" {
 }
 
 variable "github_repo" {
-  description = "Repository whose main branch may deploy, as owner/name."
+  description = "Repository whose main branch may deploy. GitHub adds its numeric ids: gh api repos/OWNER/NAME/actions/oidc/customization/sub"
   type        = string
-  default     = "luserv/jav"
+  default     = "luserv@96535551/jav@747082478"
 }
