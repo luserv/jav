@@ -1,3 +1,5 @@
+> **Trámites ciudadanos en Azure:** Spring Boot, Svelte, Terraform y Microsoft Entra ID. [Cómo se hizo](docs/azure.md) · [Manual de usuario](docs/manual.md).
+
 # DEL MODELO ENTIDAD RELACIÓN AL MODELO RELACIONAL(TABLAS)
 
 ## 1. Entidades fuertes y débiles
