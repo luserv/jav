@@ -74,6 +74,7 @@ Estas alertas avisan por correo:
 | Alerta | Cuándo avisa |
 |---|---|
 | `app-caida` | La comprobación de salud baja del 100 % |
+| `arranque-fallido` | La app no logra arrancar |
 | `errores-servidor` | Más de 5 respuestas 5xx en 15 minutos |
 | `prueba-de-codigos` | Una IP prueba más de 20 códigos de seguimiento inexistentes en 15 minutos |
 | `rol-borrado` | Se borra una asignación de rol del proyecto |
@@ -127,7 +128,7 @@ Para repetir los tests, desde `api/`:
 - **Cuotas de una cuenta nueva.** En `eastus2` la cuota de App Service B1 era 0 y Azure SQL estaba restringido. `terraform plan` no lo detecta. Se desplegó en `canadaeast`.
 - **Recrear con los mismos nombres.** Al cambiar de región, Terraform no vio que las subredes se borraron con la VNet, y hubo que ejecutar `apply` otra vez. Minutos después desapareció el rol `AcrPull` nuevo y la app respondió 503. El registro de actividad mostró que el borrado venía de la misma operación de cambio de región. `terraform plan` detectó el rol faltante y `apply` lo restauró.
 - **GitHub cambió el identificador del repositorio en sus tokens.** Ahora incluye números de identificación, y Azure rechazó el primer despliegue. El valor correcto sale de `gh api repos/OWNER/NAME/actions/oidc/customization/sub`.
-- **Arranque lento con el monitoreo.** En un solo núcleo, el agente de Application Insights alargó el arranque más allá de los 230 segundos que espera App Service, y la app quedó caída unos minutos. Se volvió a la imagen anterior y se subió el límite a 600 segundos.
+- **Arranque lento con el monitoreo.** En un solo núcleo, el agente de Application Insights alargó el arranque más allá de los 230 segundos que espera App Service, y la app quedó caída unos minutos. Se volvió a la imagen anterior y se subió el límite a 600 segundos. La alerta `app-caida` no avisó, porque Azure no publica la métrica de salud hasta que la app arranca. Por eso existe `arranque-fallido`.
 - **Token de base de datos tardío.** Con la CPU ocupada en el arranque, el primer token de acceso a Azure SQL superó los 20 segundos y la app se reinició. Ahora reintenta la conexión.
 - **Cambio en el provider `azurerm` 5.** El enlace entre la zona DNS privada y la VNet ahora pide `private_dns_zone_id`.
 
@@ -135,7 +136,6 @@ Para repetir los tests, desde `api/`:
 
 - La app deja de responder unos minutos en cada despliegue. Evitarlo exige un plan con ranuras de despliegue (Standard o superior).
 - Si un despliegue falla, hay que volver a la imagen anterior a mano.
-- `app-caida` no detecta una app que no llega a arrancar: en ese caso Azure no publica la métrica de salud. Se vio en la caída del arranque lento.
 - La identidad de la app es administradora de la base de datos. Darle menos permisos exige ejecutar `CREATE USER` desde dentro de la VNet.
 - La app recibe tráfico directo de internet y los formularios públicos no tienen límite de envíos. Falta Application Gateway con WAF.
 - No hay rotación de la clave de cifrado. Si se reemplaza, las cédulas guardadas ya no se pueden leer.

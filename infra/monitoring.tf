@@ -105,6 +105,15 @@ resource "azurerm_monitor_activity_log_alert" "role_deleted" {
 
 locals {
   log_alerts = {
+    # app-caida stays quiet here: Azure sends no health metric until the app has started.
+    arranque-fallido = {
+      description = "La app no logró arrancar."
+      severity    = 1
+      query       = <<-KQL
+        AppServicePlatformLogs
+        | where Message has "startup probe failed"
+      KQL
+    }
     errores-servidor = {
       description = "Más de 5 respuestas 5xx en 15 minutos."
       severity    = 2
