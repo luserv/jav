@@ -50,9 +50,13 @@ resource "azurerm_linux_web_app" "main" {
 
   app_settings = {
     WEBSITES_PORT = "8080"
-    CEDULA_KEY    = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.main.vault_uri}secrets/${azapi_resource.cedula_key.name})"
-    JWT_ISSUER    = "https://login.microsoftonline.com/${data.azurerm_client_config.current.tenant_id}/v2.0"
-    JWT_AUDIENCE  = azuread_application.api.client_id
+
+    APPLICATIONINSIGHTS_CONNECTION_STRING     = azurerm_application_insights.main.connection_string
+    APPLICATIONINSIGHTS_AUTHENTICATION_STRING = "Authorization=AAD;ClientId=${azurerm_user_assigned_identity.app.client_id}"
+
+    CEDULA_KEY   = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault.main.vault_uri}secrets/${azapi_resource.cedula_key.name})"
+    JWT_ISSUER   = "https://login.microsoftonline.com/${data.azurerm_client_config.current.tenant_id}/v2.0"
+    JWT_AUDIENCE = azuread_application.api.client_id
     DB_URL = join(";", [
       "jdbc:sqlserver://${azurerm_mssql_server.main.fully_qualified_domain_name}:1433",
       "databaseName=${azurerm_mssql_database.main.name}",
@@ -62,9 +66,15 @@ resource "azurerm_linux_web_app" "main" {
     ])
   }
 
+  # The pipeline deploys new images. Without this, apply would put the old one back.
+  lifecycle {
+    ignore_changes = [site_config[0].application_stack[0].docker_image_name]
+  }
+
   depends_on = [
     azurerm_role_assignment.acr_pull,
     azurerm_role_assignment.vault_read,
+    azurerm_role_assignment.telemetry_write,
     azurerm_private_endpoint.main,
     azurerm_private_dns_zone_virtual_network_link.main,
   ]

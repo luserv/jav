@@ -20,7 +20,7 @@ Si `apply` falla por eso, cambia `location`. La primera versión se desplegó en
 En una suscripción nueva, registra antes los servicios:
 
 ```bash
-for p in Web Sql KeyVault ContainerRegistry Network ManagedIdentity; do az provider register -n Microsoft.$p --wait; done
+for p in Web Sql KeyVault ContainerRegistry Network ManagedIdentity Insights OperationalInsights AlertsManagement; do az provider register -n Microsoft.$p --wait; done
 ```
 
 Desde `infra/`:
@@ -39,7 +39,20 @@ az webapp restart -g $(terraform output -raw resource_group) -n $(terraform outp
 
 La app falla hasta que la imagen está en el registro. Es normal en el primer `apply`.
 
-Para publicar otra versión, sube la imagen con una etiqueta nueva y ejecuta `terraform apply -var image_tag=v3`.
+### Conectar GitHub Actions
+
+Después del primer `apply`, guarda en el repositorio los datos que usa el pipeline. No son contraseñas: se guardan como secretos para que no aparezcan en los logs públicos.
+
+```bash
+gh secret set AZURE_CLIENT_ID --body "$(terraform output -raw deploy_client_id)"
+gh secret set AZURE_TENANT_ID --body "$(az account show --query tenantId -o tsv)"
+gh secret set AZURE_SUBSCRIPTION_ID --body "$(az account show --query id -o tsv)"
+gh variable set ACR_NAME --body "$(terraform output -raw registry)"
+gh variable set APP_NAME --body "$(terraform output -raw app_name)"
+gh variable set RESOURCE_GROUP --body "$(terraform output -raw resource_group)"
+```
+
+Desde ahí, cada push a `main` publica la versión nueva. Los cambios de infraestructura se aplican a mano con `terraform apply`.
 
 Quien ejecuta `apply` queda como administrador de la aplicación. El [manual](../docs/manual.md#para-administradores) explica cómo dar acceso a otras personas.
 

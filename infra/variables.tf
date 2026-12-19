@@ -8,8 +8,9 @@ variable "location" {
 }
 
 variable "image_tag" {
-  type    = string
-  default = "v2"
+  description = "Only for the first apply. After that, the pipeline chooses the image."
+  type        = string
+  default     = "v2"
 }
 
 variable "budget_email" {
@@ -21,4 +22,10 @@ variable "budget_amount" {
   description = "Monthly budget, in the billing currency of the subscription."
   type        = number
   default     = 20
+}
+
+variable "github_repo" {
+  description = "Repository whose main branch may deploy, as owner/name."
+  type        = string
+  default     = "luserv/jav"
 }

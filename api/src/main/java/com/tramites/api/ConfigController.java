@@ -4,17 +4,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Public identifiers the browser needs to start the Entra ID login. None is a secret. */
+/** Public values: what the browser needs to start the Entra ID login, and the running version. */
 @RestController
 class ConfigController {
 
-	record Config(String clientId, String authority) {
+	record Config(String clientId, String authority, String version) {
 	}
 
 	private final Config config;
 
-	ConfigController(@Value("${JWT_AUDIENCE}") String clientId, @Value("${JWT_ISSUER}") String issuer) {
-		config = new Config(clientId, issuer.replaceFirst("/v2\\.0$", ""));
+	ConfigController(@Value("${JWT_AUDIENCE}") String clientId, @Value("${JWT_ISSUER}") String issuer,
+			@Value("${APP_VERSION:local}") String version) {
+		config = new Config(clientId, issuer.replaceFirst("/v2\\.0$", ""), version);
 	}
 
 	@GetMapping("/api/config")
