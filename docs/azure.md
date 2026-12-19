@@ -2,8 +2,6 @@
 
 Sistema para enviar solicitudes, permisos y reclamos a una institución y seguir su estado. Es un proyecto de demostración.
 
-El repo empezó como una app de escritorio en Swing con MySQL local (`src/`). Este proyecto es independiente de ella.
-
 - `api/`: API REST en Spring Boot 4 y Java 21. La interfaz en Svelte está en `api/web/` y se sirve desde el mismo contenedor.
 - `infra/`: infraestructura en Terraform. Los pasos para desplegar, probar y borrar están en [infra/README.md](../infra/README.md).
 - [Manual de usuario](manual.md), con capturas.
